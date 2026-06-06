@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Судоку</title>
+    <style>
+        * {
+            user-select: none;
+        }
+        body {
+            font-family: 'Segoe UI', 'Consolas', monospace;
+            background: #B7B8D6;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        h1 {
+            color: #2c2e5e;
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+        }
+        .sub {
+            color: #3a3c6e;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+        .sudoku-container {
+            display: flex;
+            justify-content: center;
+            margin: 20px auto;
+            overflow-x: auto;
+        }
+        table.sudoku {
+            border-collapse: collapse;
+            background: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        table.sudoku td {
+            border: 1px solid #9a9bc2;
+            padding: 0;
+        }
+        table.sudoku input {
+            width: 52px;
+            height: 52px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: 500;
+            border: none;
+            box-sizing: border-box;
+            font-family: monospace;
+            background: #ffffff;
+            transition: 0.1s;
+            color: #1f2a4e;
+        }
+        table.sudoku input:focus {
+            outline: 2px solid #7d7fb3;
+            background: #f0effa;
+        }
+        table.sudoku input[readonly] {
+            background: #d9d9f0;
+            font-weight: bold;
+            color: #2a2c5a;
+        }
+        table.sudoku tr:nth-child(3) td,
+        table.sudoku tr:nth-child(6) td {
+            border-bottom: 3px solid #2c2e5e;
+        }
+        table.sudoku td:nth-child(3),
+        table.sudoku td:nth-child(6) {
+            border-right: 3px solid #2c2e5e;
+        }
+        .message-area {
+            margin: 25px auto 15px;
+            padding: 15px 25px;
+            border-radius: 40px;
+            display: inline-block;
+            background: #2c2e5e;
+            color: #eef0ff;
+            font-size: 20px;
+            font-weight: bold;
+            transition: 0.3s;
+            max-width: 90%;
+        }
+        .win-area {
+            background: #2a6b3c;
+            color: #f9f2cf;
+            box-shadow: 0 0 18px #b8d98c;
+        }
+        .monument {
+            background: #2e304e;
+            color: #f0eec0;
+            padding: 20px;
+            border-radius: 32px;
+            margin: 25px auto;
+            max-width: 600px;
+            font-family: monospace;
+            white-space: pre;
+            font-size: 12px;
+            line-height: 1.2;
+            text-align: center;
+            overflow-x: auto;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            border: 1px solid #cbcbe0;
+        }
+        button {
+            background: #4a4c7a;
+            border: none;
+            color: white;
+            font-size: 18px;
+            padding: 10px 28px;
+            border-radius: 40px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-weight: bold;
+            transition: 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        button:hover {
+            background: #2c2e5e;
+            transform: scale(1.02);
+        }
+        .footer {
+            margin-top: 25px;
+            font-size: 13px;
+            color: #2c2e5e;
+        }
+        @media (max-width: 600px) {
+            table.sudoku input {
+                width: 35px;
+                height: 35px;
+                font-size: 18px;
+            }
+            .monument {
+                font-size: 8px;
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<h1> СУДОКУ 9×9</h1>
+<div class="sub">решите головоломку</div>
+
+<div class="sudoku-container">
+    <table class="sudoku" id="sudoku-grid"></table>
+</div>
+
+<div id="resultMessage" class="message-area">🔐 Введите цифры 1–9</div>
+<div id="monumentContainer" style="min-height: 180px;"></div>
+
+<button id="resetBtn">🔄 Новая игра</button>
+<div class="footer"></div>
+
+<script>
+    const FULL_SOLUTION = [
+        [5, 3, 4, 6, 7, 8, 9, 1, 2],
+        [6, 7, 2, 1, 9, 5, 3, 4, 8],
+        [1, 9, 8, 3, 4, 2, 5, 6, 7],
+        [8, 5, 9, 7, 6, 1, 4, 2, 3],
+        [4, 2, 6, 8, 5, 3, 7, 9, 1],
+        [7, 1, 3, 9, 2, 4, 8, 5, 6],
+        [9, 6, 1, 5, 3, 7, 2, 8, 4],
+        [2, 8, 7, 4, 1, 9, 6, 3, 5],
+        [3, 4, 5, 2, 8, 6, 1, 7, 9]
+    ];
+
+    const START_PUZZLE = [
+        [5, 3, 0, 0, 7, 0, 0, 0, 0],
+        [6, 0, 0, 1, 9, 5, 0, 0, 0],
+        [0, 9, 8, 0, 0, 0, 0, 6, 0],
+        [8, 0, 0, 0, 6, 0, 0, 0, 3],
+        [4, 0, 0, 8, 0, 3, 0, 0, 1],
+        [7, 0, 0, 0, 2, 0, 0, 0, 6],
+        [0, 6, 0, 0, 0, 0, 2, 8, 0],
+        [0, 0, 0, 4, 1, 9, 0, 0, 5],
+        [0, 0, 0, 0, 8, 0, 0, 7, 9]
+    ];
+
+    const AIRPLANE_MONUMENT = ` ПАМЯТНИК САМОЛЁТУ `;
+
+    let currentGrid = JSON.parse(JSON.stringify(START_PUZZLE));
+
+    function buildGrid() {
+        const gridContainer = document.getElementById("sudoku-grid");
+        gridContainer.innerHTML = "";
+        for (let r = 0; r < 9; r++) {
+            const tr = document.createElement("tr");
+            for (let c = 0; c < 9; c++) {
+                const td = document.createElement("td");
+                const input = document.createElement("input");
+                input.type = "text";
+                input.maxLength = 1;
+                input.inputMode = "numeric";
+                
+                const value = currentGrid[r][c];
+                input.value = value !== 0 ? value : "";
+                
+                if (START_PUZZLE[r][c] !== 0) {
+                    input.readOnly = true;
+                } else {
+                    input.readOnly = false;
+                }
+                
+                input.setAttribute("data-row", r);
+                input.setAttribute("data-col", c);
+                input.addEventListener("input", function(e) {
+                    handleInput(e, r, c);
+                });
+                td.appendChild(input);
+                tr.appendChild(td);
+            }
+            gridContainer.appendChild(tr);
+        }
+    }
+
+    function handleInput(event, row, col) {
+        let val = event.target.value.trim();
+        if (val.length > 0) {
+            const num = parseInt(val);
+            if (isNaN(num) || num < 1 || num > 9) {
+                event.target.value = "";
+                currentGrid[row][col] = 0;
+            } else {
+                event.target.value = num;
+                currentGrid[row][col] = num;
+            }
+        } else {
+            currentGrid[row][col] = 0;
+        }
+        checkVictoryAndMonument();
+    }
+
+    function checkVictoryAndMonument() {
+        let allFilled = true;
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (currentGrid[r][c] === 0) {
+                    allFilled = false;
+                    break;
+                }
+            }
+        }
+        const msgDiv = document.getElementById("resultMessage");
+        const monumentDiv = document.getElementById("monumentContainer");
+        
+        if (!allFilled) {
+            msgDiv.innerHTML = "🔐 Введите цифры 1–9";
+            msgDiv.classList.remove("win-area");
+            monumentDiv.innerHTML = "";
+            return;
+        }
+        
+        let isPerfect = true;
+        for (let r = 0; r < 9; r++) {
+            for (let c = 0; c < 9; c++) {
+                if (currentGrid[r][c] !== FULL_SOLUTION[r][c]) {
+                    isPerfect = false;
+                    break;
+                }
+            }
+        }
+        
+        if (isPerfect) {
+            msgDiv.innerHTML = "✨ ПОБЕДА! ✨";
+            msgDiv.classList.add("win-area");
+            monumentDiv.innerHTML = `<div class="monument"><pre style="margin:0; font-family: monospace;">${AIRPLANE_MONUMENT}</pre></div>`;
+        } else {
+            msgDiv.innerHTML = "❌ Решение неверное. Попробуйте ещё!";
+            msgDiv.classList.remove("win-area");
+            monumentDiv.innerHTML = "";
+        }
+    }
+
+    function resetGame() {
+        currentGrid = JSON.parse(JSON.stringify(START_PUZZLE));
+        const inputs = document.querySelectorAll("#sudoku-grid input");
+        for (let i = 0; i < inputs.length; i++) {
+            const input = inputs[i];
+            const row = parseInt(input.getAttribute("data-row"));
+            const col = parseInt(input.getAttribute("data-col"));
+            const val = currentGrid[row][col];
+            input.value = val !== 0 ? val : "";
+        }
+        const msgDiv = document.getElementById("resultMessage");
+        msgDiv.innerHTML = "🔐 Введите цифры 1–9";
+        msgDiv.classList.remove("win-area");
+        document.getElementById("monumentContainer").innerHTML = "";
+    }
+
+    buildGrid();
+    document.getElementById("resetBtn").addEventListener("click", resetGame);
+</script>
+</body>
+</html>
